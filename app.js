@@ -3,7 +3,7 @@
   'use strict';
   // Numbers in the reader's format (3,2 in French, 3.2 in English)
   const nf = (v, d) => Number(v).toLocaleString(I18N.locale, d == null ? { maximumFractionDigits: 2 } : { minimumFractionDigits: d, maximumFractionDigits: d });
-  const VERSION = '3.1.0';
+  const VERSION = '3.2.0';
   const { hex, hexDump, TriggerFx, fwString, TOUCH_W, TOUCH_H } = window.DSUtil;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1275,7 +1275,7 @@
       tool: 'ZerPad', toolVersion: VERSION,
       date: new Date().toISOString(),
       unit: $('unitLabel').value, notes: $('unitNotes').value,
-      verdict: v.label, verdictDetail: v.detail,
+      verdict: v.label, verdictDetail: v.detail, verdictKey: v.key,
       device: {
         model: i.model, productName: i.productName,
         vidPid: i.vendorId != null ? '0x' + hex(i.vendorId, 4) + ':0x' + hex(i.productId, 4) : null,
@@ -1369,11 +1369,55 @@
   });
   function renderHistory() {
     const h = historyLoad();
-    $('history').innerHTML = h.length ? '<table class="kv"><tbody>' + h.map(x =>
-      '<tr><td>' + new Date(x.date).toLocaleString(I18N.locale) + '</td><td>' + esc(x.model || '') + '</td><td class="mono">' + esc(x.serial || x.mac || '') + '</td><td>' + esc(x.unit || '') + '</td><td><b>' + esc(x.verdict) + '</b></td></tr>'
+    $('history').innerHTML = h.length ? '<table class="kv hist"><tbody>' + h.map((x, i) =>
+      '<tr><td>' + new Date(x.date).toLocaleString(I18N.locale) + '</td><td>' + esc(x.model || '') + (x.color ? '<br><span class="muted">' + esc(x.color) + '</span>' : '') +
+      '</td><td class="mono">' + esc(x.serial || x.mac || '') + '</td><td>' + esc(x.unit || '') + '</td><td><b>' + esc(x.verdict) + '</b></td>' +
+      '<td><button class="ghost small" data-pdf="' + i + '">' + tr('Rapport PDF') + '</button></td></tr>'
     ).join('') + '</tbody></table>' : tr('Aucun rapport enregistré.');
     $('btnClearHistory').hidden = $('btnHistCsv').hidden = $('btnHistJson').hidden = !h.length;
   }
+  // PDF of a stored entry: the full report when it was kept, else the summary
+  $('history').addEventListener('click', e => {
+    const b = e.target.closest('button[data-pdf]');
+    if (!b) return;
+    const x = historyLoad()[+b.dataset.pdf];
+    if (!x) return;
+    const full = x.id && reportsLoad().find(r => r.id === x.id);
+    printReport(full || summaryReport(x), { stored: true, summaryOnly: !full });
+  });
+  function summaryReport(x) {
+    return { date: x.date, unit: x.unit, notes: '', verdict: x.verdict, verdictDetail: '', toolVersion: null,
+      device: { model: x.model, mac: x.mac }, factory: { serial: x.serial, color: x.color }, usage: null, tests: [] };
+  }
+  // A report or a whole history exported earlier (JSON): one report is printed, a history is merged in
+  $('btnHistImport').addEventListener('click', () => $('histImportFile').click());
+  $('histImportFile').addEventListener('change', async e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    let data;
+    try { data = JSON.parse(await file.text()); } catch (err) { alert(tr('Rapport illisible : ') + err.message); return; }
+    const list = Array.isArray(data.controllers) ? data.controllers : data.device ? [data] : null;
+    if (!list || !list.length) { alert(tr('Rapport illisible : ') + tr('format inconnu')); return; }
+    const known = new Set(historyLoad().map(x => x.id || x.date));
+    let added = 0;
+    for (const r of list.slice().reverse()) {
+      if (!r.date) continue;
+      const id = r.id || r.date;
+      if (known.has(id)) continue;
+      if (r.device && r.tests) saveHistory(Object.assign({}, r, { id }));
+      else {
+        try {
+          const h = historyLoad(); h.unshift(Object.assign({}, r, { id }));
+          h.sort((a, b) => new Date(b.date) - new Date(a.date));
+          localStorage.setItem('zerpad.history', JSON.stringify(h.slice(0, 100)));
+        } catch (err) { /* storage unavailable */ }
+      }
+      known.add(id); added++;
+    }
+    renderHistory();
+    if (list.length === 1 && list[0].device) printReport(list[0], { stored: true, summaryOnly: !list[0].tests || !list[0].tests.length });
+    else alert(tr('{n} manette(s) ajoutée(s) à l\'historique.', { n: added }));
+  });
   $('btnClearHistory').addEventListener('click', () => {
     if (!confirm(tr('Effacer l\'historique des contrôles de ce navigateur ?'))) return;
     try { ['zerpad.history', 'zherpad.history', 'dsTester.history', REPORTS_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage unavailable */ }
@@ -1381,6 +1425,16 @@
   });
   renderHistory();
   renderHero();
+  const histHome = document.createElement('div'); histHome.id = 'historyHome';
+  $('welcome').appendChild(histHome);
+  const histSlot = $('historyCard').parentNode, histNext = $('historyCard').nextSibling;
+  function placeHistory() {
+    const card = $('historyCard');
+    if (ds.device) histSlot.insertBefore(card, histNext); else histHome.appendChild(card);
+  }
+  placeHistory();
+  ds.addEventListener('ready', placeHistory);
+  ds.addEventListener('closed', placeHistory);
 
   // Before / after comparison with a previously exported JSON report
   function metrics(r) {
@@ -1491,13 +1545,27 @@
     'sources sont publiés sur github.com/anzher44/zerpad.';
   $('btnPrint').addEventListener('click', () => {
     const r = buildReport(); saveHistory(r);
-    const d = r.device, f = r.factory || {}, u = r.usage, v = computeVerdict();
+    printReport(r, {});
+  });
+  // Stored reports keep the verdict text of their day; the colour comes from its key, or is guessed
+  function verdictKeyOf(r) {
+    if (r.verdictKey) return r.verdictKey;
+    const s = String(r.verdict || '');
+    if (/^(NON|NOT|NO |NICHT|NÃO)/i.test(s)) return 'bad';
+    if (/INCOMPL|UNVOLL/i.test(s)) return 'partial';
+    if (/aucun|no test|ningún|kein|nessun|nenhum/i.test(s)) return 'none';
+    return s ? 'ok' : 'none';
+  }
+  function printReport(r, opts) {
+    const d = r.device || {}, f = r.factory || {}, u = r.usage, tests = r.tests || [];
+    const v = opts.stored ? { key: verdictKeyOf(r), label: r.verdict || '-', detail: r.verdictDetail || '' } : computeVerdict();
+    if (opts.summaryOnly) v.detail = tr('Résumé : les mesures détaillées de ce contrôle n\'ont pas été conservées (contrôle fait avant la version 3.1 de ZerPad).');
     const rid = 'ZP-' + r.date.slice(0, 10).replace(/-/g, '') + '-' + (f.serial || d.mac || '000000').replace(/[^A-Za-z0-9]/g, '').slice(-6).toUpperCase();
     const row = (k, val) => val == null || val === '' ? '' : '<tr><th>' + k + '</th><td>' + esc(val) + '</td></tr>';
     const ident = [
       row(tr('Modèle'), d.model), row(tr('Couleur'), f.color), row(tr('N° de série'), f.serial), row(tr('Carte mère'), d.boardModel),
       row(tr('Adresse MAC'), d.mac), row(tr('Firmware'), d.firmware && d.firmware + (d.updateVersion ? ' (MAJ ' + d.updateVersion + ')' : '')),
-      row(tr('Connexion'), d.transport === 'bt' ? 'Bluetooth' : 'USB'),
+      row(tr('Connexion'), d.transport ? (d.transport === 'bt' ? 'Bluetooth' : 'USB') : null),
       row(tr('Batterie'), d.battery && ((d.battery.percent != null ? d.battery.percent + ' %, ' : '') + d.battery.state)),
       row(tr('Authenticité'), f.cloneReasons && (f.cloneReasons.length ? tr('SUSPECTE : ') + f.cloneReasons.map(trReason).join(', ') : tr('Sony d\'origine'))),
     ].join('');
@@ -1509,25 +1577,27 @@
       u.partial ? '' : row(tr('Connexions USB / BT'), num(u.usbConnectCount) + ' / ' + num(u.btConnectCount)),
       u.partial ? '' : row(tr('Erreurs de charge'), String(u.chargeVoltageErrors + u.chargeTemperatureErrors + u.chargePmicErrors)),
     ].join('') : '<tr><td>' + tr('Non disponible') + '</td></tr>';
-    const tests = r.tests.map((t, k) => '<tr class="' + t.status + '"><td class="n">' + (k + 1) + '</td><td>' + esc(t.title) + (t.required ? '' : ' <i>(opt.)</i>') +
+    const rows = tests.map((t, k) => '<tr class="' + t.status + '"><td class="n">' + (k + 1) + '</td><td>' + esc(t.title) + (t.required ? '' : ' <i>(opt.)</i>') +
       '</td><td class="st">' + tr(STATUS_TXT[t.status]) + '</td><td class="dt">' + esc(t.detail || '') + '</td></tr>').join('');
-    const passed = r.tests.filter(t => t.status === 'pass').length;
+    const passed = tests.filter(t => t.status === 'pass').length;
     $('printReport').innerHTML =
       '<header class="rp-head"><div class="rp-brand"><img src="icon.svg" alt=""><div><b>ZerPad</b><span>' + tr('Rapport de contrôle de manette') + '</span></div></div>' +
       '<div class="rp-meta">' + tr('Rapport n°') + ' <b>' + rid + '</b><br>' + new Date(r.date).toLocaleString(I18N.locale) + (r.unit ? '<br>' + esc(r.unit) : '') + '</div></header>' +
       '<section class="rp-top"><img class="rp-pad" id="rpPad" src="' + padImage(f.colorCode) + '" alt="">' +
       '<div class="rp-verdict ' + v.key + '"><span>' + tr('Résultat') + '</span><strong>' + esc(v.label) + '</strong><p>' + esc(v.detail) + '</p>' +
-      '<p class="rp-count">' + passed + ' / ' + r.tests.length + ' ' + tr('tests réussis') + '</p></div></section>' +
+      (tests.length ? '<p class="rp-count">' + passed + ' / ' + tests.length + ' ' + tr('tests réussis') + '</p>' : '') + '</div></section>' +
       '<section class="rp-cols"><div><h2>' + tr('Identité') + '</h2><table>' + ident + '</table></div>' +
       '<div><h2>' + tr('Usage enregistré par la manette') + '</h2><table>' + usage + '</table></div></section>' +
-      '<h2>' + tr('Résultats des tests') + '</h2><table class="rp-tests"><thead><tr><th class="n">#</th><th>' + tr('Test') + '</th><th>' + tr('Résultat') + '</th><th>' + tr('Mesure') + '</th></tr></thead><tbody>' + tests + '</tbody></table>' +
+      (tests.length ? '<h2>' + tr('Résultats des tests') + '</h2><table class="rp-tests"><thead><tr><th class="n">#</th><th>' + tr('Test') + '</th><th>' + tr('Résultat') + '</th><th>' + tr('Mesure') + '</th></tr></thead><tbody>' + rows + '</tbody></table>' : '') +
       (r.notes ? '<p class="rp-notes"><b>' + tr('Notes') + ' :</b> ' + esc(r.notes) + '</p>' : '') +
       '<section class="rp-scope"><h2>' + tr('Portée du contrôle') + '</h2><p>' + tr(REPORT_SCOPE) + '</p></section>' +
-      '<p class="rp-foot">' + tr('Mesures automatiques ZerPad v') + VERSION + '. ' + tr('Seuils et sources : github.com/anzher44/zerpad') + '</p>';
+      '<p class="rp-foot">' + tr('Mesures automatiques ZerPad v') + (r.toolVersion || VERSION) + '. ' +
+      (opts.stored ? tr('Rapport régénéré le ') + new Date().toLocaleDateString(I18N.locale) + tr(' à partir des données enregistrées. ') : '') +
+      tr('Seuils et sources : github.com/anzher44/zerpad') + '</p>';
     const img = $('rpPad');
     const go = () => window.print();
     if (img.complete) go(); else { img.onload = go; img.onerror = go; }
-  });
+  }
 
   renderTests();
 

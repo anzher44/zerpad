@@ -372,3 +372,15 @@ pre.log { max-height: 260px; overflow-y: auto; white-space: pre-wrap; }
 a.btnlink { display: inline-block; padding: 9px 16px; border-radius: 10px; font-weight: 600; text-decoration: none; }
 a.btnlink.primary { background: var(--primary); color: var(--on-primary); }
 a.btnlink.primary:hover { background: var(--primary-hover); }
+
+/* History on the home page and its PDF buttons */
+#historyHome .card { margin-top: 40px; }
+table.hist td { vertical-align: middle; }
+table.hist td:last-child { text-align: right; white-space: nowrap; }
+table.hist .muted { color: var(--muted); font-size: 12px; }
+@media (max-width: 640px) {
+  table.hist, table.hist tbody { display: block; }
+  table.hist tr { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line2); }
+  table.hist td { display: block; padding: 1px 0; border: 0; grid-column: 1; overflow-wrap: anywhere; }
+  table.hist td:last-child { grid-column: 2; grid-row: 1 / span 5; align-self: center; }
+}

@@ -1,5 +1,12 @@
 // German translations. Keys are the French strings used in the code and the page.
 (window.I18N_DICT = window.I18N_DICT || {}).de = {
+  "format inconnu": "unbekanntes Format",
+  "{n} manette(s) ajoutée(s) à l'historique.": "{n} Controller zum Verlauf hinzugefügt.",
+  "Résumé : les mesures détaillées de ce contrôle n'ont pas été conservées (contrôle fait avant la version 3.1 de ZerPad).": "Zusammenfassung: Die detaillierten Messwerte dieser Prüfung wurden nicht gespeichert (Prüfung vor ZerPad-Version 3.1).",
+  "Rapport régénéré le ": "Bericht neu erstellt am ",
+  " à partir des données enregistrées. ": " aus den gespeicherten Daten. ",
+  "Chaque manette testée est gardée ici. « Rapport PDF » régénère son rapport, même sans la manette.": "Jeder geprüfte Controller wird hier gespeichert. „PDF-Bericht“ erstellt seinen Bericht neu, auch ohne den Controller.",
+  "Ouvrir un rapport ou un historique (JSON)": "Bericht oder Verlauf öffnen (JSON)",
   "Date": "Datum",
   "Utilisation (h)": "Nutzung (h)",
   "Tests en échec": "Fehlgeschlagene Tests",

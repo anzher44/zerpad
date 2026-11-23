@@ -414,10 +414,13 @@
     <p id="compareInfo" class="small"></p>
     <table class="kv cmp"><tbody id="compareBody"></tbody></table>
   </div>
-  <div class="card">
+  <div class="card" id="historyCard">
     <h2>Historique (ce navigateur)</h2>
+    <p class="small">Chaque manette testée est gardée ici. « Rapport PDF » régénère son rapport, même sans la manette.</p>
     <div id="history" class="small">-</div>
     <div class="row wrap hist-actions">
+      <button id="btnHistImport" class="ghost small">Ouvrir un rapport ou un historique (JSON)</button>
+      <input type="file" id="histImportFile" accept=".json,application/json" hidden>
       <button id="btnHistCsv" class="ghost small" hidden>Télécharger l'historique (tableur CSV)</button>
       <button id="btnHistJson" class="ghost small" hidden>Télécharger l'historique complet (JSON)</button>
       <button id="btnClearHistory" class="ghost small" hidden>Effacer l'historique</button>
