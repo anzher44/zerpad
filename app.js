@@ -3,7 +3,7 @@
   'use strict';
   // Numbers in the reader's format (3,2 in French, 3.2 in English)
   const nf = (v, d) => Number(v).toLocaleString(I18N.locale, d == null ? { maximumFractionDigits: 2 } : { minimumFractionDigits: d, maximumFractionDigits: d });
-  const VERSION = '3.2.0';
+  const VERSION = '3.2.1';
   const { hex, hexDump, TriggerFx, fwString, TOUCH_W, TOUCH_H } = window.DSUtil;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1392,18 +1392,24 @@
   // A report or a whole history exported earlier (JSON): one report is printed, a history is merged in
   $('btnHistImport').addEventListener('click', () => $('histImportFile').click());
   $('histImportFile').addEventListener('change', async e => {
-    const file = e.target.files[0]; e.target.value = '';
-    if (!file) return;
-    let data;
-    try { data = JSON.parse(await file.text()); } catch (err) { alert(tr('Rapport illisible : ') + err.message); return; }
-    const list = Array.isArray(data.controllers) ? data.controllers : data.device ? [data] : null;
-    if (!list || !list.length) { alert(tr('Rapport illisible : ') + tr('format inconnu')); return; }
+    const files = [...e.target.files]; e.target.value = '';
+    if (!files.length) return;
+    const list = [], bad = [];
+    for (const file of files) {
+      try {
+        if (/\.csv$/i.test(file.name)) throw new Error(tr('un fichier CSV ne peut pas être ouvert, choisissez le fichier .json'));
+        const data = JSON.parse(await file.text());
+        const items = Array.isArray(data.controllers) ? data.controllers : data.device ? [data] : null;
+        if (!items || !items.length) throw new Error(tr('format inconnu'));
+        list.push(...items);
+      } catch (err) { bad.push(file.name + ' (' + err.message + ')'); }
+    }
     const known = new Set(historyLoad().map(x => x.id || x.date));
-    let added = 0;
-    for (const r of list.slice().reverse()) {
-      if (!r.date) continue;
+    let added = 0, already = 0;
+    for (const r of list.slice().sort((a, b) => new Date(a.date) - new Date(b.date))) {
+      if (!r || !r.date) continue;
       const id = r.id || r.date;
-      if (known.has(id)) continue;
+      if (known.has(id)) { already++; continue; }
       if (r.device && r.tests) saveHistory(Object.assign({}, r, { id }));
       else {
         try {
@@ -1414,9 +1420,21 @@
       }
       known.add(id); added++;
     }
+    // keep the list in date order, newest first
+    try {
+      const h = historyLoad().sort((a, b) => new Date(b.date) - new Date(a.date));
+      localStorage.setItem('zerpad.history', JSON.stringify(h.slice(0, 100)));
+    } catch (err) { /* storage unavailable */ }
     renderHistory();
-    if (list.length === 1 && list[0].device) printReport(list[0], { stored: true, summaryOnly: !list[0].tests || !list[0].tests.length });
-    else alert(tr('{n} manette(s) ajoutée(s) à l\'historique.', { n: added }));
+    if (list.length === 1 && !bad.length && list[0].device) {
+      printReport(list[0], { stored: true, summaryOnly: !list[0].tests || !list[0].tests.length });
+      return;
+    }
+    const msg = [];
+    if (list.length) msg.push(tr('{n} manette(s) ajoutée(s) à l\'historique.', { n: added }) + (already ? ' ' + tr('{n} déjà présente(s).', { n: already }) : ''));
+    if (list.length) msg.push(tr('Cliquez « Rapport PDF » sur la ligne voulue pour obtenir son rapport.'));
+    if (bad.length) msg.push(tr('Fichier(s) non lu(s) : ') + bad.join(' ; '));
+    alert(msg.join('\n\n'));
   });
   $('btnClearHistory').addEventListener('click', () => {
     if (!confirm(tr('Effacer l\'historique des contrôles de ce navigateur ?'))) return;

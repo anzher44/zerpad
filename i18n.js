@@ -47,7 +47,7 @@
     if (!loading[l]) {
       loading[l] = new Promise((resolve, reject) => {
         const sc = document.createElement('script');
-        sc.src = 'i18n-' + l + '.js';
+        sc.src = 'i18n-' + l + '.js' + (window.ZP_V ? '?v=' + window.ZP_V : '');
         sc.onload = resolve;
         sc.onerror = () => { delete loading[l]; reject(new Error('cannot load ' + sc.src)); };
         document.head.appendChild(sc);

@@ -98,9 +98,10 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3.2.1">
 <script>
 // Hide the page until a non-French dictionary is applied, so the French text never flashes
+window.ZP_V = '3.2.1';
 (function () {
   var all = ['fr', 'en', 'es', 'de', 'it', 'pt'], l = null;
   try { l = new URLSearchParams(location.search).get('lang') || localStorage.getItem('zerpad.lang') || localStorage.getItem('zherpad.lang'); } catch (e) { /* storage unavailable */ }
@@ -111,7 +112,7 @@
   }
   if (l !== 'fr') {
     // fetch the dictionary now rather than after the whole page
-    var pl = document.createElement('link'); pl.rel = 'preload'; pl.as = 'script'; pl.href = 'i18n-' + l + '.js';
+    var pl = document.createElement('link'); pl.rel = 'preload'; pl.as = 'script'; pl.href = 'i18n-' + l + '.js?v=' + window.ZP_V;
     document.head.appendChild(pl);
     document.documentElement.classList.add('i18n-wait');
     setTimeout(function () { document.documentElement.classList.remove('i18n-wait'); }, 2000);
@@ -420,7 +421,7 @@
     <div id="history" class="small">-</div>
     <div class="row wrap hist-actions">
       <button id="btnHistImport" class="ghost small">Ouvrir un rapport ou un historique (JSON)</button>
-      <input type="file" id="histImportFile" accept=".json,application/json" hidden>
+      <input type="file" id="histImportFile" accept=".json,application/json" multiple hidden>
       <button id="btnHistCsv" class="ghost small" hidden>Télécharger l'historique (tableur CSV)</button>
       <button id="btnHistJson" class="ghost small" hidden>Télécharger l'historique complet (JSON)</button>
       <button id="btnClearHistory" class="ghost small" hidden>Effacer l'historique</button>
@@ -548,12 +549,12 @@
   <a href="https://github.com/anzher44/zerpad/commits/main">Nouveautés</a> · <span id="appVersion" class="mono"></span>
 </footer>
 
-<script src="i18n.js"></script>
+<script src="i18n.js?v=3.2.1"></script>
 <script>I18N.init();</script>
-<script src="dualsense.js"></script>
-<script src="app.js"></script>
-<script src="calibration.js"></script>
-<script src="games.js"></script>
-<script src="quick.js"></script>
+<script src="dualsense.js?v=3.2.1"></script>
+<script src="app.js?v=3.2.1"></script>
+<script src="calibration.js?v=3.2.1"></script>
+<script src="games.js?v=3.2.1"></script>
+<script src="quick.js?v=3.2.1"></script>
 </body>
 </html>

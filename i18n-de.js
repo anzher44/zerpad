@@ -1,5 +1,9 @@
 // German translations. Keys are the French strings used in the code and the page.
 (window.I18N_DICT = window.I18N_DICT || {}).de = {
+  "un fichier CSV ne peut pas être ouvert, choisissez le fichier .json": "eine CSV-Datei kann nicht geöffnet werden, wähle die .json-Datei",
+  "{n} déjà présente(s).": "{n} bereits vorhanden.",
+  "Cliquez « Rapport PDF » sur la ligne voulue pour obtenir son rapport.": "Klicke in der gewünschten Zeile auf „PDF-Bericht“, um den Bericht zu erhalten.",
+  "Fichier(s) non lu(s) : ": "Nicht gelesene Datei(en): ",
   "format inconnu": "unbekanntes Format",
   "{n} manette(s) ajoutée(s) à l'historique.": "{n} Controller zum Verlauf hinzugefügt.",
   "Résumé : les mesures détaillées de ce contrôle n'ont pas été conservées (contrôle fait avant la version 3.1 de ZerPad).": "Zusammenfassung: Die detaillierten Messwerte dieser Prüfung wurden nicht gespeichert (Prüfung vor ZerPad-Version 3.1).",
