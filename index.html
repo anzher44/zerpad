@@ -417,7 +417,11 @@
   <div class="card">
     <h2>Historique (ce navigateur)</h2>
     <div id="history" class="small">-</div>
-    <button id="btnClearHistory" class="ghost small" hidden>Effacer l'historique</button>
+    <div class="row wrap hist-actions">
+      <button id="btnHistCsv" class="ghost small" hidden>Télécharger l'historique (tableur CSV)</button>
+      <button id="btnHistJson" class="ghost small" hidden>Télécharger l'historique complet (JSON)</button>
+      <button id="btnClearHistory" class="ghost small" hidden>Effacer l'historique</button>
+    </div>
   </div>
 </section>
 

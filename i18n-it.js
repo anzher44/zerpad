@@ -1,5 +1,11 @@
 // Italian translations. Keys are the French strings used in the code and the page.
 (window.I18N_DICT = window.I18N_DICT || {}).it = {
+  "Date": "Data",
+  "Utilisation (h)": "Utilizzo (h)",
+  "Tests en échec": "Test falliti",
+  "Nom / référence": "Nome / riferimento",
+  "Télécharger l'historique (tableur CSV)": "Scarica la cronologia (foglio CSV)",
+  "Télécharger l'historique complet (JSON)": "Scarica la cronologia completa (JSON)",
   "Mémoire de calibration : vérification en cours… (cliquez « Revérifier » si rien ne change)": "Memoria di calibrazione: verifica in corso… (fai clic su «Ricontrolla» se non cambia nulla)",
   "Redémarrage nécessaire : débranchez et rebranchez la manette": "Riavvio necessario: scollega e ricollega il controller",
   "Mémoire de calibration déverrouillée : verrouillez-la d'abord (bouton ci-dessous)": "Memoria di calibrazione sbloccata: bloccala prima (pulsante qui sotto)",

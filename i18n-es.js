@@ -1,5 +1,11 @@
 // Spanish translations. Keys are the French strings used in the code and the page.
 (window.I18N_DICT = window.I18N_DICT || {}).es = {
+  "Date": "Fecha",
+  "Utilisation (h)": "Uso (h)",
+  "Tests en échec": "Pruebas fallidas",
+  "Nom / référence": "Nombre / referencia",
+  "Télécharger l'historique (tableur CSV)": "Descargar el historial (hoja CSV)",
+  "Télécharger l'historique complet (JSON)": "Descargar el historial completo (JSON)",
   "Mémoire de calibration : vérification en cours… (cliquez « Revérifier » si rien ne change)": "Memoria de calibración: comprobando… (pulsa «Volver a comprobar» si no cambia nada)",
   "Redémarrage nécessaire : débranchez et rebranchez la manette": "Reinicio necesario: desconecta y vuelve a conectar el mando",
   "Mémoire de calibration déverrouillée : verrouillez-la d'abord (bouton ci-dessous)": "Memoria de calibración desbloqueada: bloquéala primero (botón de abajo)",

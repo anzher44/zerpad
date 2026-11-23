@@ -1,5 +1,11 @@
 // English translations. Keys are the French strings used in the code and the page.
 (window.I18N_DICT = window.I18N_DICT || {}).en = {
+  "Date": "Date",
+  "Utilisation (h)": "Usage (h)",
+  "Tests en échec": "Failed tests",
+  "Nom / référence": "Name / reference",
+  "Télécharger l'historique (tableur CSV)": "Download history (CSV spreadsheet)",
+  "Télécharger l'historique complet (JSON)": "Download full history (JSON)",
   "Mémoire de calibration : vérification en cours… (cliquez « Revérifier » si rien ne change)": "Calibration memory: checking… (click “Check again” if nothing changes)",
   "Redémarrage nécessaire : débranchez et rebranchez la manette": "Restart needed: unplug and plug the controller back in",
   "Mémoire de calibration déverrouillée : verrouillez-la d'abord (bouton ci-dessous)": "Calibration memory unlocked: lock it first (button below)",

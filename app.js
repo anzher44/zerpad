@@ -3,7 +3,7 @@
   'use strict';
   // Numbers in the reader's format (3,2 in French, 3.2 in English)
   const nf = (v, d) => Number(v).toLocaleString(I18N.locale, d == null ? { maximumFractionDigits: 2 } : { minimumFractionDigits: d, maximumFractionDigits: d });
-  const VERSION = '3.0.5';
+  const VERSION = '3.1.0';
   const { hex, hexDump, TriggerFx, fwString, TOUCH_W, TOUCH_H } = window.DSUtil;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -313,7 +313,7 @@
   }
   function checkSeenBefore() {
     const f = ds.factory || {};
-    const prev = historyLoad().find(x => (f.serial && x.serial === f.serial) || (!f.serial && ds.info.mac && x.mac === ds.info.mac));
+    const prev = historyLoad().find(x => x.id !== sessionId && ((f.serial && x.serial === f.serial) || (!f.serial && ds.info.mac && x.mac === ds.info.mac)));
     const el = $('seenBefore');
     el.hidden = !prev;
     if (prev) el.textContent = tr('Cette manette a déjà été testée ici le ') + new Date(prev.date).toLocaleString(I18N.locale) + tr(', verdict : ') + prev.verdict + (prev.unit ? ' (' + prev.unit + ')' : '') + '.';
@@ -1170,6 +1170,7 @@
     t.awaitingConfirm = false;
     t.finishedAt = new Date().toISOString();
     renderTests();
+    autoSave();
     if ($('tab-val').classList.contains('active')) setTimeout(goToCurrent, 400);
   }
   function stopAllRunning() {
@@ -1195,7 +1196,7 @@
       const act = el.querySelector('.tact');
       // skipping moves on to the next test, like finishing one
       const skip = () => {
-        t.status = 'skip'; t.awaitingConfirm = false; touchShowGrid = false; renderTests();
+        t.status = 'skip'; t.awaitingConfirm = false; touchShowGrid = false; renderTests(); autoSave();
         if ($('tab-val').classList.contains('active')) setTimeout(goToCurrent, 400);
       };
       const mk = (label, cls, fn) => { const b = document.createElement('button'); b.textContent = label; b.className = cls; b.addEventListener('click', fn); act.appendChild(b); };
@@ -1293,24 +1294,89 @@
       tests: tests.map(t => ({ id: t.id, title: tr(t.title), required: t.required, status: t.status, detail: t.detail, data: t.data, at: t.finishedAt || null })),
     };
   }
+  // Every connected controller gets one entry, updated as its tests progress: the summary list
+  // (zerpad.history, up to 100) and the full report (zerpad.reports, the most recent that fit).
+  const REPORTS_KEY = 'zerpad.reports';
+  function reportsLoad() {
+    try { const r = JSON.parse(localStorage.getItem(REPORTS_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; }
+  }
   function saveHistory(r) {
+    r.id = r.id || sessionId || r.date;
     try {
-      const h = historyLoad();
-      h.unshift({ date: r.date, unit: r.unit, mac: r.device.mac, serial: r.factory && r.factory.serial || null, verdict: r.verdict, model: r.device.model });
+      const h = historyLoad().filter(x => x.id !== r.id);
+      h.unshift({ id: r.id, date: r.date, unit: r.unit, mac: r.device.mac, serial: r.factory && r.factory.serial || null, verdict: r.verdict, model: r.device.model,
+        color: r.factory && r.factory.color || null });
       localStorage.setItem('zerpad.history', JSON.stringify(h.slice(0, 100)));
     } catch (e) { /* storage unavailable */ }
+    // full reports: drop the oldest until it fits in the browser storage
+    let list = [r, ...reportsLoad().filter(x => x.id !== r.id)].slice(0, 60);
+    while (list.length) {
+      try { localStorage.setItem(REPORTS_KEY, JSON.stringify(list)); break; } catch (e) { list = list.slice(0, -1); }
+    }
     renderHistory();
   }
+  let sessionId = null, autoSaveTimer = 0;
+  function autoSave() {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => { if (ds.device && sessionId) saveHistory(buildReport()); }, 300);
+  }
+  ds.addEventListener('ready', () => { sessionId = 'zp' + Date.now().toString(36); });
+  ds.addEventListener('factory', () => {
+    // the same controller plugged in again with no test done yet: reuse its empty entry instead of adding one
+    const serial = ds.factory && ds.factory.serial;
+    if (serial && !tests.some(t => t.status !== 'pending')) {
+      const prev = reportsLoad().find(r => r.factory && r.factory.serial === serial && !(r.tests || []).some(t => t.status !== 'pending'));
+      if (prev) sessionId = prev.id;
+    }
+    autoSave();
+  });
+  ds.addEventListener('telemetry', autoSave);
+
+  // Download the whole history: CSV for a spreadsheet, JSON with every detail
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function historyRows() {
+    const full = new Map(reportsLoad().map(r => [r.id, r]));
+    return historyLoad().map(x => ({ sum: x, rep: full.get(x.id) || null }));
+  }
+  $('btnHistCsv').addEventListener('click', () => {
+    // semicolon where the decimal mark is a comma, so that Excel splits the columns
+    const sep = (1.5).toLocaleString(I18N.locale).includes(',') ? ';' : ',';
+    const cell = v => { const s = v == null ? '' : String(v); return s.includes(sep) || /["\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const num = v => v == null ? '' : Number(v).toLocaleString(I18N.locale, { maximumFractionDigits: 2, useGrouping: false });
+    const head = [tr('Date'), tr('Modèle'), tr('Couleur / édition'), tr('Numéro de série'), 'MAC', 'Firmware', tr('Batterie (%)'), tr('Verdict'),
+      tr('Dérive stick gauche (%)'), tr('Dérive stick droit (%)'), tr('Utilisation (h)'), tr('Charges'), tr('Tests réussis'), tr('Tests en échec'),
+      tr('Nom / référence'), tr('Notes')];
+    const lines = historyRows().map(({ sum: x, rep: r }) => {
+      const t = id => r && (r.tests || []).find(y => y.id === id) || {};
+      const drift = t('drift').data || {};
+      const u = r && r.usage;
+      return [new Date(x.date).toLocaleString(I18N.locale), x.model, x.color || (r && r.factory && r.factory.color), x.serial, x.mac,
+        r && r.device.updateVersion, r && r.device.battery && r.device.battery.percent, x.verdict,
+        num(drift.left && drift.left.offset), num(drift.right && drift.right.offset),
+        u && u.totalActiveTime != null ? num(u.totalActiveTime / 3600) : '', u && !u.partial ? u.batteryChargeCount : '',
+        r ? r.tests.filter(y => y.status === 'pass').length : '', r ? r.tests.filter(y => y.status === 'fail').map(y => y.title).join(' / ') : '',
+        x.unit, r && r.notes].map(cell).join(sep);
+    });
+    download('zerpad-historique-' + new Date().toISOString().slice(0, 10) + '.csv', '\ufeff' + [head.map(cell).join(sep), ...lines].join('\r\n'), 'text/csv;charset=utf-8');
+  });
+  $('btnHistJson').addEventListener('click', () => {
+    const data = historyRows().map(({ sum, rep }) => rep || sum);
+    download('zerpad-historique-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ tool: 'ZerPad', exported: new Date().toISOString(), controllers: data }, null, 2), 'application/json');
+  });
   function renderHistory() {
     const h = historyLoad();
     $('history').innerHTML = h.length ? '<table class="kv"><tbody>' + h.map(x =>
       '<tr><td>' + new Date(x.date).toLocaleString(I18N.locale) + '</td><td>' + esc(x.model || '') + '</td><td class="mono">' + esc(x.serial || x.mac || '') + '</td><td>' + esc(x.unit || '') + '</td><td><b>' + esc(x.verdict) + '</b></td></tr>'
     ).join('') + '</tbody></table>' : tr('Aucun rapport enregistré.');
-    $('btnClearHistory').hidden = !h.length;
+    $('btnClearHistory').hidden = $('btnHistCsv').hidden = $('btnHistJson').hidden = !h.length;
   }
   $('btnClearHistory').addEventListener('click', () => {
     if (!confirm(tr('Effacer l\'historique des contrôles de ce navigateur ?'))) return;
-    try { ['zerpad.history', 'zherpad.history', 'dsTester.history'].forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage unavailable */ }
+    try { ['zerpad.history', 'zherpad.history', 'dsTester.history', REPORTS_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage unavailable */ }
     renderHistory();
   });
   renderHistory();
