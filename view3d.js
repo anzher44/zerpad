@@ -3,24 +3,25 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), ds = window.ds;
-  const src = code => $('homeEdition').querySelector('option[value="' + code + '"]') ? 'assets/controllers/' + code + '.webp' : 'assets/controllers/00.webp';
+  const known = code => (window.PAD_IMAGES.includes(code) ? code : '00');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('homeEdition').innerHTML = window.PAD_IMAGES.map(c => '<option value="' + c + '">' + (window.DSUtil.COLORS[c] || c) + '</option>').join('');
 
-  let home = null, live = null, liveSrc = '';
+  let home = null, live = null, liveCode = '';
   async function startHome() {
+    if (navigator.connection && navigator.connection.saveData) return;   // the parts weigh about 1 MB: the picture stays
     home = window.Pad3D($('home3d'), { still: calm, handOnly: true });
-    if (!home || !await home.load(src('00'))) { home = null; return; }
+    if (!home || !await home.load('00')) { home = null; return; }
     // draw once before swapping, so nothing flashes
     $('homeView').classList.add('is3d');
     home.render(performance.now());
   }
-  $('homeEdition').addEventListener('change', e => home && home.load(src(e.target.value)));
+  $('homeEdition').addEventListener('change', e => home && home.load(e.target.value));
   async function startLive() {
     if (live === false) return;
     live = live || window.Pad3D($('live3d')) || false;
-    const s = src((ds.factory && ds.factory.colorCode) || '00');
-    if (live && s !== liveSrc) { liveSrc = s; if (!await live.load(s)) live = false; }
+    const s = known((ds.factory && ds.factory.colorCode) || '00');
+    if (live && s !== liveCode) { liveCode = s; if (!await live.load(s)) live = false; }
     $('live3dCard').hidden = !live;
   }
   ds.addEventListener('ready', startLive);

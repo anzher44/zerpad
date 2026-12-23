@@ -33,11 +33,12 @@
   };
 
   const VS = `#version 300 es
-  in vec3 aP; in vec3 aN; in vec2 aT; uniform mat4 uV, uM; out vec3 vN, vP; out vec2 vT;
+  in vec3 aP; in vec3 aN; in vec2 aT; uniform mat4 uV, uM; centroid out vec3 vN, vP; centroid out vec2 vT;
   void main() { vec4 w = uM * vec4(aP, 1.); vP = w.xyz; vN = mat3(uM) * aN; vT = aT; gl_Position = uV * w; }`;
-  // uMode: 0 plain colour, 1 textured, 2 plain colour cut out by the texture's alpha, 3 tunnel wall
+  // uMode: 0 plain colour, 1 textured, 2 plain colour cut out by the texture's alpha, 3 tunnel wall,
+  // 4 studio light with the baked occlusion in vT.x (uShine: 0 matt to 1 glossy)
   const FS = `#version 300 es
-  precision highp float; in vec3 vN, vP; in vec2 vT; out vec4 o;
+  precision highp float; centroid in vec3 vN, vP; centroid in vec2 vT; out vec4 o;
   uniform vec4 uC; uniform vec3 uEye, uFog; uniform float uEmit, uFogD, uShine, uShift; uniform int uMode; uniform sampler2D uT;
   void main() {
     vec4 c = uC; float cut = 1.;
@@ -48,6 +49,15 @@
       vec2 g = vec2(vT.x * 24., (vT.y + uShift));
       vec2 w = fwidth(g) * 1.1, l = smoothstep(w + .016, vec2(.008), abs(fract(g - .5) - .5));
       col = uFog + uC.rgb * (max(l.x, l.y) * .75 + .05);
+    } else if (uMode == 4) {
+      vec3 n = normalize(vN), e = normalize(uEye - vP); float ao = vT.x, nv = max(dot(n, e), 0.);
+      vec3 K = normalize(vec3(-.5, .95, .45)), F = normalize(vec3(.9, .35, .5)), base = c.rgb * c.rgb;
+      vec3 li = mix(vec3(.1, .115, .16), vec3(.36, .39, .45), n.y * .5 + .5) * ao;
+      li += vec3(.78, .75, .7) * max(dot(n, K), 0.) * mix(1., ao, .55) + vec3(.14, .19, .3) * max(dot(n, F), 0.) * ao;
+      float g = mix(12., 90., uShine), sk = pow(max(dot(n, normalize(K + e)), 0.), g) * mix(.1, .75, uShine), fr = pow(1. - nv, 4.);
+      vec3 rf = reflect(-e, n); float win = smoothstep(.55, .9, rf.y) * smoothstep(.75, .2, abs(rf.x + .15)) * uShine * .16;
+      col = mix(base * li, base * 1.6, uEmit) + (sk + win + fr * vec3(.24, .29, .4) * (.35 + uShine)) * ao * (1. - uEmit);
+      col = sqrt(col / (1. + col * .12));
     } else {
       vec3 n = normalize(vN), e = normalize(uEye - vP); if (dot(n, e) < 0.) n = -n;
       vec3 L = normalize(vec3(-.35, .9, .55));
