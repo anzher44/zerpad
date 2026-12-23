@@ -23,6 +23,9 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp:
     await p.addInitScript(MOCK); await p.goto(url + page);
     return p;
   };
+  // waits for a condition rather than a time: machines without a graphics card draw a few images per second
+  const until = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 15000 }).then(() => true, () => false);
+  if (process.env.SLOW) { const o = browser.newPage.bind(browser); browser.newPage = async x => { const p = await o(x); const c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW }); return p; }; }
   // share of the canvas that is drawn on, and its picture
   const drawn = (p, id) => p.evaluate(id => new Promise(res => requestAnimationFrame(() => {
     const c = document.getElementById(id), t = document.createElement('canvas'); t.width = 200; t.height = 120;
@@ -50,21 +53,21 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp:
     if (shots) await p.screenshot({ path: shots + '/live.png' });
     // turned to one side by the gyroscope, then recentred: faces the screen again, still tilted
     await p.evaluate(() => { window.__pad.gyro = [0, 900, 0]; }); await p.waitForTimeout(700); await p.evaluate(() => { window.__pad.gyro = [0, 0, 0]; });
-    const y0 = await up(); await p.click('#btn3dReset'); const y1 = await up();
+    const y0 = await up(); await p.click('#btn3dReset'); await p.waitForTimeout(100); const y1 = await up();
     check('recentre', Math.abs(y0[2]) > 0.1 && Math.abs(y1[2]) < 0.08 && y1[0] > 0.4 && y1[1] < -0.4, [y0, y1]);
     await p.click('.tab[data-tab=games]'); await p.waitForTimeout(300); if (shots) await p.screenshot({ path: shots + '/games.png' });
     await p.close();
   };
   const game = async () => {
     const p = await open('tunnel.html');
-    await p.waitForTimeout(300); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
-    check('tunnel: starts', await p.evaluate(() => __tunnel.state) === 'play');
+    await p.waitForTimeout(300); await p.keyboard.press('Enter');
+    check('tunnel: starts', await until(p, () => __tunnel.state === 'play'));
     const x0 = await p.evaluate(() => __tunnel.pos[0]);
-    await p.keyboard.down('ArrowRight'); await p.waitForTimeout(350); await p.keyboard.up('ArrowRight');
-    check('tunnel: arrows steer', await p.evaluate(() => __tunnel.pos[0]) > x0 + 0.1);
+    await p.keyboard.down('ArrowRight');
+    check('tunnel: arrows steer', await until(p, x => __tunnel.pos[0] > x + 0.1, x0)); await p.keyboard.up('ArrowRight');
     const box = await p.locator('#hud').boundingBox();
-    await p.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2); await p.waitForTimeout(500);
-    check('tunnel: pointer steers', await p.evaluate(() => __tunnel.pos[0]) < -0.1);
+    await p.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2);
+    check('tunnel: pointer steers', await until(p, () => __tunnel.pos[0] < -0.1));
     // every kind of wall, at every difficulty, leaves room for the ship
     const blocked = await p.evaluate(() => {
       const g = __tunnel; let bad = 0, n = 0, least = 1;
@@ -79,14 +82,14 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp:
       g.pos = keep; return { n, bad, least };
     });
     check('tunnel: ' + blocked.n + ' walls all leave a way through', !blocked.bad, blocked);
-    await p.reload(); await p.waitForTimeout(300); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+    await p.reload(); await p.waitForTimeout(300); await p.keyboard.press('Enter'); await until(p, () => __tunnel.state === 'play');
     // flown into the walls until the end
     await p.evaluate(() => { window.__t = setInterval(() => { const g = __tunnel, w = g.walls.find(o => !o.seen); g.inv = 0; if (!w) return; for (const q of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) { g.pos = q.slice(); if (g.hits(w)) break; } }, 8); });
     await p.waitForFunction(() => __tunnel.state === 'over', null, { timeout: 25000 }).catch(() => {});
     const o = await p.evaluate(() => { clearInterval(window.__t); return [__tunnel.state, __tunnel.lives]; });
     check('tunnel: three hits end the game', o[0] === 'over' && o[1] === 0, o);
-    await p.waitForTimeout(1000); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
-    check('tunnel: restart', await p.evaluate(() => __tunnel.state === 'play' && __tunnel.lives === 3));
+    await p.waitForTimeout(1500); await p.keyboard.press('Enter');
+    check('tunnel: restart', await until(p, () => __tunnel.state === 'play' && __tunnel.lives === 3));
     await p.close();
   };
   const pad = async () => {
@@ -95,9 +98,9 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp:
     await p.waitForFunction(() => !document.getElementById('btnTilt').hidden);
     check('tunnel: translated', /Control: stick/.test(await p.textContent('#btnTilt')), await p.textContent('#btnTilt'));
     await p.click('#btnTilt');
-    await p.evaluate(() => { window.__pad.b0 = 0x28; }); await p.waitForFunction(() => __tunnel.state === 'play', null, { timeout: 4000 }).catch(() => {});
+    await p.evaluate(() => { window.__pad.b0 = 0x28; }); await p.waitForFunction(() => __tunnel.state === 'play', null, { timeout: 15000 }).catch(() => {});
     await p.evaluate(() => { window.__pad.b0 = 8; }); await p.waitForTimeout(150);
-    await p.evaluate(() => { window.__pad.accel = [-3500, 7400, 0]; }); await p.waitForTimeout(700);
+    await p.evaluate(() => { window.__pad.accel = [-3500, 7400, 0]; }); await until(p, () => __tunnel.pos[0] > 0.2);
     const r = await p.evaluate(() => ({ s: __tunnel.state, x: __tunnel.pos[0], leds: __tunnel.ds.out.playerLeds, trig: __tunnel.ds.out.trigR[0], blue: __tunnel.ds.out.b }));
     check('tunnel: DualSense tilted right flies right, triggers and lights follow', r.s === 'play' && r.x > 0.2 && r.leds && r.trig === 0x21 && r.blue > 200, r);
     await p.close();
@@ -105,7 +108,7 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp:
   const phone = async () => {
     const p = await open('tunnel.html', { viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
     await p.waitForTimeout(400); const b = await p.locator('#hud').boundingBox();
-    await p.touchscreen.tap(b.x + b.width * 0.7, b.y + b.height / 2); await p.waitForTimeout(500);
+    await p.touchscreen.tap(b.x + b.width * 0.7, b.y + b.height / 2); await until(p, () => __tunnel.state === 'play' && __tunnel.pos[0] > 0.1);
     check('tunnel: played with a finger, fits the phone', await p.evaluate(() => __tunnel.state === 'play' && __tunnel.pos[0] > 0.1 && document.documentElement.scrollWidth <= innerWidth), await p.evaluate(() => [__tunnel.state, __tunnel.pos, document.documentElement.scrollWidth]));
     if (shots) await p.screenshot({ path: shots + '/phone.png' });
     const h = await open('', { viewport: { width: 390, height: 800 } }); await h.waitForSelector('#homeView.is3d', { timeout: 15000 }); await h.waitForTimeout(400);
