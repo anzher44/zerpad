@@ -137,7 +137,7 @@
       load, render,
       // facing the screen again; the tilt is real (gravity) and stays
       recentre() { const x = Q.turn(q, [1, 0, 0]); q = Q.norm(Q.mul(Q.axis(0, 1, 0, -Math.atan2(-x[2], x[0])), q)); hand = [0.35, -0.35]; },
-      set hand(h) { hand = h; }, get live() { return live; }, get q() { return q; },
+      set hand(h) { hand = h; }, set still(v) { opts.still = v; }, get live() { return live; }, get q() { return q; },
     };
   }
   window.Pad3D = Pad3D;

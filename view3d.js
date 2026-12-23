@@ -28,8 +28,16 @@
   ds.addEventListener('factory', startLive);
   $('btn3dReset').addEventListener('click', () => live && live.recentre());
 
+  // Without a graphics card every image is slow and the whole page with it: after a few slow images the
+  // home model stops swaying and is only drawn again when it is touched or its edition changes
+  let slow = 0, seen = 0, before = 0, wake = 0;
+  const touch = () => { wake = performance.now() + 400; };
+  $('home3d').addEventListener('pointermove', e => e.buttons && touch());
+  $('homeEdition').addEventListener('change', () => setTimeout(touch, 0));
   function loop(now) {
     requestAnimationFrame(loop);
+    if (!ds.device && home && seen < 40) { seen++; if (now - before > 70) slow++; before = now; if (slow === 6) home.still = true; }
+    if (!ds.device && slow >= 6 && now > wake) return;
     if (ds.device) { if (live && $('tab-live').classList.contains('active')) live.render(now, ds.state, [ds.out.r, ds.out.g, ds.out.b]); }
     else if (home && $('home3d').getBoundingClientRect().bottom > 0) home.render(now);
   }
