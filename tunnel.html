@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZP Tunnel · ZerPad</title>
+<meta name="description" content="ZP Tunnel, jeu 3D gratuit dans le navigateur : pilotez en inclinant la manette DualSense, au stick, au clavier, à la souris ou au doigt.">
+<meta name="theme-color" content="#070b15">
+<link rel="canonical" href="https://anzher44.github.io/zerpad/tunnel.html">
+<meta property="og:title" content="ZP Tunnel · ZerPad">
+<meta property="og:image" content="https://anzher44.github.io/zerpad/og.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="style.css?v=3.4.0">
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  .arena-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 16px; gap: 10px; }
+  .game-box { position: relative; width: min(100%, calc((100vh - 150px) * 16 / 9)); aspect-ratio: 16 / 9; }
+  #tunnel, #hud { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 12px; }
+  #tunnel { background: var(--bg); } #hud { touch-action: none; cursor: crosshair; border: 1px solid var(--line); }
+  .game-box:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; } .game-box:fullscreen canvas { border-radius: 0; border: 0; }
+  @media (max-width: 640px) { .game-box { aspect-ratio: 3 / 4; width: 100%; max-height: calc(100vh - 190px); } }
+  .arena-bar { width: min(100%, calc((100vh - 150px) * 16 / 9)); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .arena-bar .small { margin: 0; }
+  a.brandlink { color: inherit; text-decoration: none; }
+  .top .conn { flex-wrap: wrap; }
+  .top .pill { max-width: none; overflow: visible; }
+</style>
+<script>
+window.ZP_V = '3.4.0';
+(function () {
+  var all = ['fr', 'en', 'es', 'de', 'it', 'pt'], l = null;
+  try { l = new URLSearchParams(location.search).get('lang') || localStorage.getItem('zerpad.lang'); } catch (e) { /* storage unavailable */ }
+  if (all.indexOf(l) < 0) {
+    l = 'en';
+    var nav = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < nav.length; i++) { var c = String(nav[i]).slice(0, 2).toLowerCase(); if (all.indexOf(c) >= 0) { l = c; break; } }
+  }
+  if (l !== 'fr') {
+    document.documentElement.classList.add('i18n-wait');
+    setTimeout(function () { document.documentElement.classList.remove('i18n-wait'); }, 2000);
+  }
+})();
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand brandlink" id="backHome" href="./">
+    <img class="logo" src="icon.svg" alt="" width="40" height="40">
+    <div><div class="name">ZP Tunnel</div><p class="sub" id="gameSub"></p></div>
+  </a>
+  <div class="conn">
+    <span id="padStatus" class="pill off"></span>
+    <button id="btnPad" class="primary" hidden></button>
+    <select id="selLang" class="lang" aria-label="Langue / Language"></select>
+  </div>
+</header>
+<main class="arena-wrap">
+  <div class="game-box" id="gameBox"><canvas id="tunnel"></canvas><canvas id="hud"></canvas></div>
+  <div class="arena-bar">
+    <p class="small" id="gameHelp"></p>
+    <div class="row">
+      <a id="linkArena" class="small" href="play.html"></a>
+      <button id="btnTilt" class="ghost small" hidden></button>
+      <button id="btnSound" class="ghost small"></button>
+      <button id="btnFull" class="ghost small"></button>
+    </div>
+  </div>
+</main>
+<script src="i18n.js?v=3.4.0"></script>
+<script>I18N.init();</script>
+<script src="dualsense.js?v=3.4.0"></script>
+<script src="gl3d.js?v=3.4.0"></script>
+<script src="tunnel.js?v=3.4.0"></script>
+</body>
+</html>

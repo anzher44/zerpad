@@ -68,8 +68,8 @@
       },
     });
     while (walker.nextNode()) textNodes.push([walker.currentNode, walker.currentNode.nodeValue]);
-    document.querySelectorAll('[placeholder], [title], img[alt]').forEach(el => {
-      ['placeholder', 'title', 'alt'].forEach(a => { if (el.getAttribute(a)) attrs.push([el, a, el.getAttribute(a)]); });
+    document.querySelectorAll('[placeholder], [title], img[alt], canvas[aria-label]').forEach(el => {
+      ['placeholder', 'title', 'alt', 'aria-label'].forEach(a => { if (el.getAttribute(a) && (a !== 'aria-label' || el.tagName === 'CANVAS')) attrs.push([el, a, el.getAttribute(a)]); });
     });
   }
   function applyStatic() {

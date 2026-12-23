@@ -307,7 +307,7 @@ pre.log { max-height: 260px; overflow-y: auto; white-space: pre-wrap; }
 
 @media (max-width: 960px) {
   .wl-main { grid-template-columns: 1fr; gap: 12px; }
-  .wl-img { order: -1; max-width: 560px; justify-self: center; }
+  .home-view { order: -1; width: 100%; max-width: 560px; justify-self: center; }
   #welcome h1 { font-size: 38px; }
   .hero { grid-template-columns: 1fr; gap: 8px; padding: 20px; }
   .hero-img { max-width: 420px; justify-self: center; }
@@ -366,14 +366,9 @@ pre.log { max-height: 260px; overflow-y: auto; white-space: pre-wrap; }
 }
 .kbd-hint { flex-basis: 100%; margin: 4px 0 0; }
 
-/* ZP Arena promotion in the Games tab */
-.arena-promo { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; border-color: var(--btn-border); }
-.arena-promo > div { flex: 1 1 320px; }
-.arena-promo h2 { margin: 0 0 6px; font-size: 18px; }
-.arena-promo p { margin: 0; }
-a.btnlink { display: inline-block; padding: 9px 16px; border-radius: 10px; font-weight: 600; text-decoration: none; }
-a.btnlink.primary { background: var(--primary); color: var(--on-primary); }
-a.btnlink.primary:hover { background: var(--primary-hover); }
+.btnlink { display: inline-block; padding: 9px 16px; border-radius: 10px; font-weight: 600; text-decoration: none; }
+.btnlink.primary { background: var(--primary); color: var(--on-primary); }
+.promo:hover .btnlink.primary, a.btnlink.primary:hover { background: var(--primary-hover); }
 
 /* History on the home page and its PDF buttons */
 #historyHome .card { margin-top: 40px; }
@@ -392,3 +387,21 @@ table.hist .muted { color: var(--muted); font-size: 12px; }
 .hist-search { width: 100%; max-width: 380px; margin-bottom: 10px; }
 .hist-name { width: 100%; min-width: 120px; }
 @media print { .rp + .rp { break-before: page; } }
+
+/* 3D controller */
+.home-view { position: relative; min-width: 0; }
+.home-view canvas, .home-bar { display: none; }
+.home-view.is3d .wl-img { visibility: hidden; }
+.home-view.is3d canvas { display: block; position: absolute; inset: -6% 0 0; width: 100%; height: 106%; cursor: grab; }
+.home-view.is3d canvas:active { cursor: grabbing; }
+.home-view.is3d .home-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; margin: 0; position: relative; }
+.live3d { margin-bottom: 16px; }
+.live3d-head { display: flex; justify-content: space-between; align-items: center; }
+.live3d canvas { width: 100%; height: clamp(240px, 34vw, 400px); display: block; }
+/* Game cards */
+.promos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; margin-bottom: 16px; }
+.promo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; color: inherit; text-decoration: none; padding: 0 20px 20px; overflow: hidden; margin: 0; }
+.promo img { width: calc(100% + 40px); max-width: none; height: auto; margin: 0 -20px 8px; border-bottom: 1px solid var(--line2); }
+.card.promo > h2:not(:first-child) { margin: 0; font-size: 18px; } .promo p { margin: 0 0 6px; flex: 1; }
+.promo:hover { border-color: var(--accent); }
+.tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--infobg); color: var(--accent); vertical-align: 2px; }

@@ -6,7 +6,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const V = (read('app.js').match(/const VERSION = '([^']+)'/) || [])[1];
 let bad = 0;
 const fail = m => { console.log('FAIL ' + m); bad++; };
-for (const page of ['index.html', 'play.html']) {
+for (const page of ['index.html', 'play.html', 'tunnel.html']) {
   const s = read(page);
   for (const m of s.matchAll(/<script src="([^"]+)"/g)) if (!m[1].endsWith('?v=' + V)) fail(page + ': ' + m[1] + ' (expected ?v=' + V + ')');
   for (const m of s.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)) if (!/^https?:/.test(m[1]) && !m[1].endsWith('?v=' + V)) fail(page + ': ' + m[1]);

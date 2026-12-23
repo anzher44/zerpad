@@ -98,10 +98,10 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<link rel="stylesheet" href="style.css?v=3.3.0">
+<link rel="stylesheet" href="style.css?v=3.4.0">
 <script>
 // Hide the page until a non-French dictionary is applied, so the French text never flashes
-window.ZP_V = '3.3.0';
+window.ZP_V = '3.4.0';
 (function () {
   var all = ['fr', 'en', 'es', 'de', 'it', 'pt'], l = null;
   try { l = new URLSearchParams(location.search).get('lang') || localStorage.getItem('zerpad.lang') || localStorage.getItem('zherpad.lang'); } catch (e) { /* storage unavailable */ }
@@ -168,7 +168,7 @@ window.ZP_V = '3.3.0';
   </div>
   <p id="qDriftRes" class="small" aria-live="polite"></p>
   <p id="qRumbleRes" class="small" aria-live="polite"></p>
-  <p class="small"><a href="play.html">Jouer à ZP Arena avec cette manette</a></p>
+  <p class="small">Jouer avec cette manette : <a href="tunnel.html">ZP Tunnel (3D)</a> · <a href="play.html">ZP Arena</a></p>
 </section>
 <section id="welcome">
   <div class="wl-main">
@@ -182,9 +182,13 @@ window.ZP_V = '3.3.0';
       </ol>
       <button id="btnConnect2" class="primary big">Connecter la manette</button>
       <p class="small">Fonctionne avec Google Chrome ou Microsoft Edge sur ordinateur. Rien à installer, aucune donnée envoyée.</p>
-      <p class="small"><a href="play.html">Envie de jouer ? Essayez ZP Arena</a>, notre jeu d'arcade à la manette ou au clavier.</p>
+      <p class="small">Envie de jouer ? <a href="tunnel.html">ZP Tunnel (3D)</a> · <a href="play.html">ZP Arena</a></p>
     </div>
-    <img class="wl-img" src="assets/controllers/00.webp" alt="Manette DualSense" width="440" height="245" fetchpriority="high">
+    <div id="homeView" class="home-view">
+      <img class="wl-img" src="assets/controllers/00.webp" alt="Manette DualSense" width="440" height="245" fetchpriority="high">
+      <canvas id="home3d" aria-label="Manette en 3D, à faire tourner avec la souris ou le doigt" role="img"></canvas>
+      <p class="home-bar small"><label>Édition <select id="homeEdition"></select></label> <span>Faites glisser pour la tourner.</span></p>
+    </div>
   </div>
   <div class="features">
     <div><h2>Contrôle complet</h2><p>22 tests guidés et un verdict clair : validée ou non validée.</p></div>
@@ -283,6 +287,11 @@ window.ZP_V = '3.3.0';
 <!-- Inputs -->
 <section role="tabpanel" id="tab-live" class="panel">
   <header class="ph"><span class="ph-n">03</span><h1>Entrées</h1></header>
+  <div class="card live3d" id="live3dCard" hidden>
+    <div class="live3d-head"><h2>Maquette 3D</h2><button id="btn3dReset" class="ghost small">Recentrer</button></div>
+    <canvas id="live3d" role="img" aria-label="Maquette 3D de la manette connectée"></canvas>
+    <p class="small">Bougez la manette : la maquette suit ses capteurs, ses boutons, ses sticks, ses gâchettes et le pavé tactile. Si elle n'est plus de face, cliquez « Recentrer ».</p>
+  </div>
   <div class="grid3">
     <div class="card">
       <h2>Boutons</h2>
@@ -434,12 +443,19 @@ window.ZP_V = '3.3.0';
 <!-- Games -->
 <section role="tabpanel" id="tab-games" class="panel">
   <header class="ph"><span class="ph-n">05</span><h1>Jeux</h1></header>
-  <div class="card arena-promo">
-    <div>
+  <div class="promos">
+    <a class="card promo" href="tunnel.html">
+      <img src="assets/games/tunnel.webp" alt="" width="640" height="360" loading="lazy">
+      <h2>ZP Tunnel <span class="tag">3D</span></h2>
+      <p class="small">Volez dans un tunnel en 3D et passez par les ouvertures. Au stick, ou en inclinant la manette comme un volant.</p>
+      <span class="btnlink primary">Jouer à ZP Tunnel</span>
+    </a>
+    <a class="card promo" href="play.html">
+      <img src="assets/games/arena.webp" alt="" width="640" height="360" loading="lazy">
       <h2>ZP Arena</h2>
-      <p class="small">Le vrai jeu de ZerPad : survivez à des vagues d'ennemis, affrontez un boss toutes les 5 vagues. Les gâchettes adaptatives, les vibrations et la barre lumineuse suivent la partie.</p>
-    </div>
-    <a class="btnlink primary" href="play.html">Jouer à ZP Arena</a>
+      <p class="small">Survivez à des vagues d'ennemis et affrontez un boss toutes les 5 vagues. Les gâchettes, les vibrations et la barre lumineuse suivent la partie.</p>
+      <span class="btnlink primary">Jouer à ZP Arena</span>
+    </a>
   </div>
   <p class="small intro">Quatre petits jeux pour prendre en main la manette et vérifier les commandes en conditions réelles. Les records restent dans ce navigateur.</p>
   <div class="grid3">
@@ -551,12 +567,15 @@ window.ZP_V = '3.3.0';
   <a href="https://github.com/anzher44/zerpad/commits/main">Nouveautés</a> · <span id="appVersion" class="mono"></span>
 </footer>
 
-<script src="i18n.js?v=3.3.0"></script>
+<script src="i18n.js?v=3.4.0"></script>
 <script>I18N.init();</script>
-<script src="dualsense.js?v=3.3.0"></script>
-<script src="app.js?v=3.3.0"></script>
-<script src="calibration.js?v=3.3.0"></script>
-<script src="games.js?v=3.3.0"></script>
-<script src="quick.js?v=3.3.0"></script>
+<script src="dualsense.js?v=3.4.0"></script>
+<script src="gl3d.js?v=3.4.0"></script>
+<script src="pad3d.js?v=3.4.0"></script>
+<script src="app.js?v=3.4.0"></script>
+<script src="view3d.js?v=3.4.0"></script>
+<script src="calibration.js?v=3.4.0"></script>
+<script src="games.js?v=3.4.0"></script>
+<script src="quick.js?v=3.4.0"></script>
 </body>
 </html>

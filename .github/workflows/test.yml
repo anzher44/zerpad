@@ -27,6 +27,8 @@ jobs:
         run: node test/arena-test.js
       - name: History and reports
         run: node test/history-test.js
+      - name: 3D controller and ZP Tunnel
+        run: node test/3d-test.js
       - name: Same version everywhere
         run: node test/version-check.js
       - name: Translations
