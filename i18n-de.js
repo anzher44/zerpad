@@ -1,5 +1,13 @@
 // German translations. Keys are the French strings used in the code and the page.
 (window.I18N_DICT = window.I18N_DICT || {}).de = {
+  "Reprendre ce contrôle": "Diese Prüfung fortsetzen",
+  "Supprimer": "Löschen",
+  "Aucune manette ne correspond à la recherche.": "Kein Controller entspricht der Suche.",
+  "Rapports PDF de la liste ({n})": "PDF-Berichte der Liste ({n})",
+  "Supprimer cette manette de l'historique ?": "Diesen Controller aus dem Verlauf löschen?",
+  "stockage du navigateur indisponible": "Browserspeicher nicht verfügbar",
+  "{n} rapport(s) complété(s) avec les mesures.": "{n} Bericht(e) mit den Messwerten ergänzt.",
+  "Chercher : nom, n° de série, verdict…": "Suchen: Name, Seriennummer, Ergebnis…",
   "un fichier CSV ne peut pas être ouvert, choisissez le fichier .json": "eine CSV-Datei kann nicht geöffnet werden, wähle die .json-Datei",
   "{n} déjà présente(s).": "{n} bereits vorhanden.",
   "Cliquez « Rapport PDF » sur la ligne voulue pour obtenir son rapport.": "Klicke in der gewünschten Zeile auf „PDF-Bericht“, um den Bericht zu erhalten.",

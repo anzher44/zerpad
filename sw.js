@@ -1,5 +1,5 @@
 // ZerPad service worker: caches the site so it works offline.
-const V = '3.2.1';   // same as ?v= in index.html and play.html
+const V = '3.3.0';   // same as ?v= in index.html and play.html
 const CACHE = 'zerpad-' + V;
 const FILES = ['./', 'index.html', 'style.css?v=' + V, 'i18n.js?v=' + V, 'i18n-en.js?v=' + V, 'i18n-es.js?v=' + V, 'i18n-de.js?v=' + V, 'i18n-it.js?v=' + V, 'i18n-pt.js?v=' + V, 'dualsense.js?v=' + V, 'app.js?v=' + V, 'calibration.js?v=' + V, 'games.js?v=' + V, 'quick.js?v=' + V, 'play.html', 'arena.js?v=' + V, 'icon.svg', 'manifest.webmanifest',
   'assets/fonts/plex-sans-400.woff2', 'assets/fonts/plex-sans-500.woff2', 'assets/fonts/plex-sans-600.woff2', 'assets/fonts/plex-mono-400.woff2', 'assets/fonts/plex-mono-500.woff2'];

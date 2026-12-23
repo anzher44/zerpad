@@ -3,7 +3,7 @@
   'use strict';
   // Numbers in the reader's format (3,2 in French, 3.2 in English)
   const nf = (v, d) => Number(v).toLocaleString(I18N.locale, d == null ? { maximumFractionDigits: 2 } : { minimumFractionDigits: d, maximumFractionDigits: d });
-  const VERSION = '3.2.1';
+  const VERSION = '3.3.0';
   const { hex, hexDump, TriggerFx, fwString, TOUCH_W, TOUCH_H } = window.DSUtil;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -90,7 +90,12 @@
     renderFeatures();
     buildButtonGrid();
     // keep the results when the same controller comes back (for example a short Bluetooth drop)
-    if (!tests.length || lastDeviceKey !== ds.info.mac) buildTests(); else renderTests();
+    if (!tests.length || !ds.info.mac || lastDeviceKey !== ds.info.mac) {
+      // another controller: its own entry, and not the name and notes of the previous one
+      newSession();
+      $('unitLabel').value = ''; $('unitNotes').value = '';
+      buildTests();
+    } else renderTests();
     lastDeviceKey = ds.info.mac;
     document.body.classList.add('connected');
     setTab('info');
@@ -105,7 +110,7 @@
     extrasPromise = Promise.all([ds.readFactoryInfo(), ds.readTelemetry()]).catch(e => log(tr('Infos usine : ') + e.message));
     return extrasPromise;
   }
-  ds.addEventListener('factory', () => { renderFactory(); checkSeenBefore(); renderHero(); });
+  ds.addEventListener('factory', () => { renderFactory(); renderHero(); });
   ds.addEventListener('telemetry', () => { renderTelemetry(); renderFeatures(); renderHero(); });
   ds.addEventListener('transport', () => { renderInfo(); $('btnPowerOff').hidden = ds.transport !== 'bt'; });
   ds.addEventListener('info', () => { renderInfo(); renderFeatures(); });
@@ -313,10 +318,33 @@
   }
   function checkSeenBefore() {
     const f = ds.factory || {};
-    const prev = historyLoad().find(x => x.id !== sessionId && ((f.serial && x.serial === f.serial) || (!f.serial && ds.info.mac && x.mac === ds.info.mac)));
+    const prev = historyLoad().find(x => histKey(x) !== sessionId && ((f.serial && x.serial === f.serial) || (!f.serial && ds.info.mac && x.mac === ds.info.mac)));
     const el = $('seenBefore');
     el.hidden = !prev;
-    if (prev) el.textContent = tr('Cette manette a déjà été testée ici le ') + new Date(prev.date).toLocaleString(I18N.locale) + tr(', verdict : ') + prev.verdict + (prev.unit ? ' (' + prev.unit + ')' : '') + '.';
+    if (!prev) return;
+    el.textContent = tr('Cette manette a déjà été testée ici le ') + new Date(prev.date).toLocaleString(I18N.locale) + tr(', verdict : ') + prev.verdict + (prev.unit ? ' (' + prev.unit + ')' : '') + '. ';
+    // an unfinished check (page closed or reloaded) can be continued
+    const full = reportsLoad().find(r => histKey(r) === histKey(prev));
+    if (full && verdictKeyOf(full) === 'partial' && tests.length && !tests.some(t => t.status !== 'pending')) {
+      const b = document.createElement('button');
+      b.className = 'small'; b.id = 'btnResume'; b.textContent = tr('Reprendre ce contrôle');
+      b.addEventListener('click', () => {
+        for (const t of tests) {
+          const o = (full.tests || []).find(x => x.id === t.id);
+          if (o && ['pass', 'fail', 'skip'].includes(o.status)) { t.status = o.status; t.detail = String(o.detail || ''); t.data = o.data || {}; t.finishedAt = o.at; }
+        }
+        // the empty entry just created for this connection is replaced by the resumed one
+        const empty = sessionId;
+        clearTimeout(autoSaveTimer); pendingSave = null;
+        sessionId = histKey(full);
+        historyStore(historyLoad().filter(x => histKey(x) !== empty), reportsLoad().filter(x => histKey(x) !== empty));
+        if (!$('unitLabel').value) $('unitLabel').value = full.unit || '';
+        if (!$('unitNotes').value) $('unitNotes').value = full.notes || '';
+        el.hidden = true;
+        renderTests(); autoSave(); setTab('val');
+      });
+      el.appendChild(b);
+    }
   }
 
   // Buttons
@@ -1265,7 +1293,7 @@
     $('verdictBar').className = v.key === 'bad' ? 'bad' : '';
   }
 
-  $('btnResetTests').addEventListener('click', () => { if (ds.device) buildTests(); });
+  $('btnResetTests').addEventListener('click', () => { if (ds.device) { newSession(); buildTests(); } });
 
   // Report
   function buildReport() {
@@ -1295,39 +1323,67 @@
     };
   }
   // Every connected controller gets one entry, updated as its tests progress: the summary list
-  // (zerpad.history, up to 100) and the full report (zerpad.reports, the most recent that fit).
+  // (zerpad.history) and the full reports (zerpad.reports). Browsers allow about 5 million characters
+  // per site: the oldest full reports go first, their summary line stays.
   const REPORTS_KEY = 'zerpad.reports';
+  const HISTORY_MAX = 1000, REPORTS_CHARS = 4e6;
+  const histKey = x => x.id || x.date;   // entries made before version 3.1 have no id
+  const byDate = (a, b) => new Date(b.date) - new Date(a.date);
   function reportsLoad() {
     try { const r = JSON.parse(localStorage.getItem(REPORTS_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; }
   }
+  function historyStore(h, reports) {
+    const rows = reports.slice().sort(byDate).map(r => JSON.stringify(r));
+    let size = 0, n = 0;
+    while (n < rows.length && (size += rows[n].length + 1) < REPORTS_CHARS) n++;
+    for (;;) {
+      try {
+        // the old reports are replaced first, so that the summary always finds room
+        localStorage.setItem(REPORTS_KEY, '[' + rows.slice(0, n).join(',') + ']');
+        localStorage.setItem('zerpad.history', JSON.stringify(h.slice().sort(byDate).slice(0, HISTORY_MAX)));
+        return true;
+      } catch (e) {
+        if (!n) return false;   // storage blocked
+        n = Math.floor(n * 0.9);
+      }
+    }
+  }
+  const summaryOf = r => ({ id: r.id, date: r.date, unit: r.unit || '', mac: r.device.mac, serial: (r.factory && r.factory.serial) || null, verdict: r.verdict,
+    model: r.device.model, color: (r.factory && r.factory.color) || null });
   function saveHistory(r) {
     r.id = r.id || sessionId || r.date;
-    try {
-      const h = historyLoad().filter(x => x.id !== r.id);
-      h.unshift({ id: r.id, date: r.date, unit: r.unit, mac: r.device.mac, serial: r.factory && r.factory.serial || null, verdict: r.verdict, model: r.device.model,
-        color: r.factory && r.factory.color || null });
-      localStorage.setItem('zerpad.history', JSON.stringify(h.slice(0, 100)));
-    } catch (e) { /* storage unavailable */ }
-    // full reports: drop the oldest until it fits in the browser storage
-    let list = [r, ...reportsLoad().filter(x => x.id !== r.id)].slice(0, 60);
-    while (list.length) {
-      try { localStorage.setItem(REPORTS_KEY, JSON.stringify(list)); break; } catch (e) { list = list.slice(0, -1); }
-    }
+    historyStore([summaryOf(r), ...historyLoad().filter(x => histKey(x) !== r.id)], [r, ...reportsLoad().filter(x => histKey(x) !== r.id)]);
     renderHistory();
   }
-  let sessionId = null, autoSaveTimer = 0;
-  function autoSave() {
+  // The report is taken at once and written a moment later: unplugging right after a test loses nothing
+  let sessionId = null, autoSaveTimer = 0, pendingSave = null;
+  function flushSave() {
     clearTimeout(autoSaveTimer);
-    autoSaveTimer = setTimeout(() => { if (ds.device && sessionId) saveHistory(buildReport()); }, 300);
+    const r = pendingSave; pendingSave = null;
+    if (r) saveHistory(r);
   }
-  ds.addEventListener('ready', () => { sessionId = 'zp' + Date.now().toString(36); });
+  function autoSave() {
+    if (!ds.device || !sessionId) return;
+    pendingSave = Object.assign(buildReport(), { id: sessionId });
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(flushSave, 300);
+  }
+  function newSession() { flushSave(); sessionId = 'zp' + Date.now().toString(36); }
+  window.addEventListener('pagehide', flushSave);
+  ds.addEventListener('closed', flushSave);
+  ['unitLabel', 'unitNotes'].forEach(id => $(id).addEventListener('input', autoSave));
   ds.addEventListener('factory', () => {
     // the same controller plugged in again with no test done yet: reuse its empty entry instead of adding one
     const serial = ds.factory && ds.factory.serial;
     if (serial && !tests.some(t => t.status !== 'pending')) {
       const prev = reportsLoad().find(r => r.factory && r.factory.serial === serial && !(r.tests || []).some(t => t.status !== 'pending'));
-      if (prev) sessionId = prev.id;
+      if (prev && prev.id) {
+        sessionId = prev.id;
+        if (!$('unitLabel').value) $('unitLabel').value = prev.unit || '';
+        if (!$('unitNotes').value) $('unitNotes').value = prev.notes || '';
+      }
     }
+    checkSeenBefore();
     autoSave();
   });
   ds.addEventListener('telemetry', autoSave);
@@ -1339,8 +1395,8 @@
     a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   function historyRows() {
-    const full = new Map(reportsLoad().map(r => [r.id, r]));
-    return historyLoad().map(x => ({ sum: x, rep: full.get(x.id) || null }));
+    const full = new Map(reportsLoad().map(r => [histKey(r), r]));
+    return historyLoad().map(x => ({ sum: x, rep: full.get(histKey(x)) || null }));
   }
   $('btnHistCsv').addEventListener('click', () => {
     // semicolon where the decimal mark is a comma, so that Excel splits the columns
@@ -1367,23 +1423,54 @@
     const data = historyRows().map(({ sum, rep }) => rep || sum);
     download('zerpad-historique-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ tool: 'ZerPad', exported: new Date().toISOString(), controllers: data }, null, 2), 'application/json');
   });
-  function renderHistory() {
-    const h = historyLoad();
-    $('history').innerHTML = h.length ? '<table class="kv hist"><tbody>' + h.map((x, i) =>
-      '<tr><td>' + new Date(x.date).toLocaleString(I18N.locale) + '</td><td>' + esc(x.model || '') + (x.color ? '<br><span class="muted">' + esc(x.color) + '</span>' : '') +
-      '</td><td class="mono">' + esc(x.serial || x.mac || '') + '</td><td>' + esc(x.unit || '') + '</td><td><b>' + esc(x.verdict) + '</b></td>' +
-      '<td><button class="ghost small" data-pdf="' + i + '">' + tr('Rapport PDF') + '</button></td></tr>'
-    ).join('') + '</tbody></table>' : tr('Aucun rapport enregistré.');
-    $('btnClearHistory').hidden = $('btnHistCsv').hidden = $('btnHistJson').hidden = !h.length;
+  // The list can be searched, each name edited and each line deleted, without the controller
+  function historyShown() {
+    const words = $('histSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
+    return historyLoad().filter(x => {
+      const s = [x.unit, x.serial, x.mac, x.model, x.color, x.verdict, new Date(x.date).toLocaleDateString(I18N.locale)].join(' ').toLowerCase();
+      return words.every(w => s.includes(w));
+    });
   }
+  function renderHistory() {
+    const all = historyLoad(), h = historyShown();
+    $('history').innerHTML = h.length ? '<table class="kv hist"><tbody>' + h.map(x =>
+      '<tr data-key="' + esc(histKey(x)) + '"><td>' + esc(new Date(x.date).toLocaleString(I18N.locale)) + '</td><td>' + esc(x.model || '') + (x.color ? '<br><span class="muted">' + esc(x.color) + '</span>' : '') +
+      '</td><td class="mono">' + esc(x.serial || x.mac || '') + '</td><td><input type="text" class="hist-name" value="' + esc(x.unit || '') + '" placeholder="' + esc(tr('Nom / référence')) + '" aria-label="' + esc(tr('Nom / référence')) + '"></td><td><b>' + esc(x.verdict || '') + '</b></td>' +
+      '<td><button class="ghost small" data-pdf>' + tr('Rapport PDF') + '</button> <button class="ghost small" data-del>' + tr('Supprimer') + '</button></td></tr>'
+    ).join('') + '</tbody></table>' : all.length ? tr('Aucune manette ne correspond à la recherche.') : tr('Aucun rapport enregistré.');
+    $('btnClearHistory').hidden = $('btnHistCsv').hidden = $('btnHistJson').hidden = !all.length;
+    $('btnHistPdf').hidden = h.length < 2;
+    $('btnHistPdf').textContent = tr('Rapports PDF de la liste ({n})', { n: h.length });
+    $('histSearch').hidden = all.length < 5 && !$('histSearch').value;
+  }
+  $('histSearch').addEventListener('input', renderHistory);
+  const rowKey = e => { const r = e.target.closest('tr[data-key]'); return r && r.dataset.key; };
   // PDF of a stored entry: the full report when it was kept, else the summary
+  function storedReport(x, reports) {
+    const full = reports.find(r => histKey(r) === histKey(x));
+    return [full || summaryReport(x), { stored: true, summaryOnly: !full }];
+  }
   $('history').addEventListener('click', e => {
-    const b = e.target.closest('button[data-pdf]');
-    if (!b) return;
-    const x = historyLoad()[+b.dataset.pdf];
+    const key = rowKey(e), x = key && historyLoad().find(y => histKey(y) === key);
     if (!x) return;
-    const full = x.id && reportsLoad().find(r => r.id === x.id);
-    printReport(full || summaryReport(x), { stored: true, summaryOnly: !full });
+    if (e.target.closest('[data-pdf]')) printReports([storedReport(x, reportsLoad())]);
+    if (e.target.closest('[data-del]')) {
+      if (!confirm(tr('Supprimer cette manette de l\'historique ?') + '\n\n' + [x.unit, x.model, x.serial || x.mac].filter(Boolean).join(', '))) return;
+      historyStore(historyLoad().filter(y => histKey(y) !== key), reportsLoad().filter(y => histKey(y) !== key));
+      renderHistory();
+    }
+  });
+  $('history').addEventListener('change', e => {
+    const key = rowKey(e);
+    if (!key || !e.target.matches('.hist-name')) return;
+    const unit = e.target.value.trim(), set = x => histKey(x) === key ? Object.assign(x, { unit }) : x;
+    historyStore(historyLoad().map(set), reportsLoad().map(set));
+    // the controller being tested right now: same name in its form
+    if (key === sessionId) $('unitLabel').value = unit;
+  });
+  $('btnHistPdf').addEventListener('click', () => {
+    const reports = reportsLoad();
+    printReports(historyShown().map(x => storedReport(x, reports)));
   });
   function summaryReport(x) {
     return { date: x.date, unit: x.unit, notes: '', verdict: x.verdict, verdictDetail: '', toolVersion: null,
@@ -1404,35 +1491,35 @@
         list.push(...items);
       } catch (err) { bad.push(file.name + ' (' + err.message + ')'); }
     }
-    const known = new Set(historyLoad().map(x => x.id || x.date));
-    let added = 0, already = 0;
-    for (const r of list.slice().sort((a, b) => new Date(a.date) - new Date(b.date))) {
-      if (!r || !r.date) continue;
-      const id = r.id || r.date;
-      if (known.has(id)) { already++; continue; }
-      if (r.device && r.tests) saveHistory(Object.assign({}, r, { id }));
-      else {
-        try {
-          const h = historyLoad(); h.unshift(Object.assign({}, r, { id }));
-          h.sort((a, b) => new Date(b.date) - new Date(a.date));
-          localStorage.setItem('zerpad.history', JSON.stringify(h.slice(0, 100)));
-        } catch (err) { /* storage unavailable */ }
-      }
-      known.add(id); added++;
+    let h = historyLoad(), reps = reportsLoad();
+    const valid = list.filter(r => r && !isNaN(new Date(r.date)) && r.date);
+    let added = 0, completed = 0, already = 0;
+    for (const src of valid) {
+      const r = Object.assign({}, src, { id: String(src.id || src.date) });
+      const full = !!(r.device && Array.isArray(r.tests));
+      const known = h.find(x => histKey(x) === r.id || x.date === r.date);
+      const stored = reps.some(x => histKey(x) === r.id || x.date === r.date);
+      if (known && (stored || !full)) { already++; continue; }
+      if (known) {
+        // only the summary was kept here: the file brings the measurements back
+        r.unit = known.unit || r.unit;
+        h = h.filter(x => x !== known); completed++;
+      } else added++;
+      h.push(full ? summaryOf(r) : r);
+      if (full) reps.push(r);
     }
-    // keep the list in date order, newest first
-    try {
-      const h = historyLoad().sort((a, b) => new Date(b.date) - new Date(a.date));
-      localStorage.setItem('zerpad.history', JSON.stringify(h.slice(0, 100)));
-    } catch (err) { /* storage unavailable */ }
+    if (valid.length && !historyStore(h, reps)) bad.push(tr('stockage du navigateur indisponible'));
     renderHistory();
-    if (list.length === 1 && !bad.length && list[0].device) {
-      printReport(list[0], { stored: true, summaryOnly: !list[0].tests || !list[0].tests.length });
+    if (valid.length === 1 && !bad.length && valid[0].device) {
+      printReports([[valid[0], { stored: true, summaryOnly: !valid[0].tests || !valid[0].tests.length }]]);
       return;
     }
     const msg = [];
-    if (list.length) msg.push(tr('{n} manette(s) ajoutée(s) à l\'historique.', { n: added }) + (already ? ' ' + tr('{n} déjà présente(s).', { n: already }) : ''));
-    if (list.length) msg.push(tr('Cliquez « Rapport PDF » sur la ligne voulue pour obtenir son rapport.'));
+    if (valid.length) {
+      msg.push(tr('{n} manette(s) ajoutée(s) à l\'historique.', { n: added }) + (completed ? ' ' + tr('{n} rapport(s) complété(s) avec les mesures.', { n: completed }) : '') +
+        (already ? ' ' + tr('{n} déjà présente(s).', { n: already }) : ''));
+      msg.push(tr('Cliquez « Rapport PDF » sur la ligne voulue pour obtenir son rapport.'));
+    } else if (!bad.length) bad.push(tr('format inconnu'));
     if (bad.length) msg.push(tr('Fichier(s) non lu(s) : ') + bad.join(' ; '));
     alert(msg.join('\n\n'));
   });
@@ -1563,18 +1650,18 @@
     'sources sont publiés sur github.com/anzher44/zerpad.';
   $('btnPrint').addEventListener('click', () => {
     const r = buildReport(); saveHistory(r);
-    printReport(r, {});
+    printReports([[r, {}]]);
   });
   // Stored reports keep the verdict text of their day; the colour comes from its key, or is guessed
   function verdictKeyOf(r) {
-    if (r.verdictKey) return r.verdictKey;
+    if (['ok', 'bad', 'partial', 'none'].includes(r.verdictKey)) return r.verdictKey;
     const s = String(r.verdict || '');
     if (/^(NON|NOT|NO |NICHT|NÃO)/i.test(s)) return 'bad';
     if (/INCOMPL|UNVOLL/i.test(s)) return 'partial';
     if (/aucun|no test|ningún|kein|nessun|nenhum/i.test(s)) return 'none';
     return s ? 'ok' : 'none';
   }
-  function printReport(r, opts) {
+  function reportHtml(r, opts) {
     const d = r.device || {}, f = r.factory || {}, u = r.usage, tests = r.tests || [];
     const v = opts.stored ? { key: verdictKeyOf(r), label: r.verdict || '-', detail: r.verdictDetail || '' } : computeVerdict();
     if (opts.summaryOnly) v.detail = tr('Résumé : les mesures détaillées de ce contrôle n\'ont pas été conservées (contrôle fait avant la version 3.1 de ZerPad).');
@@ -1595,13 +1682,13 @@
       u.partial ? '' : row(tr('Connexions USB / BT'), num(u.usbConnectCount) + ' / ' + num(u.btConnectCount)),
       u.partial ? '' : row(tr('Erreurs de charge'), String(u.chargeVoltageErrors + u.chargeTemperatureErrors + u.chargePmicErrors)),
     ].join('') : '<tr><td>' + tr('Non disponible') + '</td></tr>';
-    const rows = tests.map((t, k) => '<tr class="' + t.status + '"><td class="n">' + (k + 1) + '</td><td>' + esc(t.title) + (t.required ? '' : ' <i>(opt.)</i>') +
+    const rows = tests.map((t, k) => '<tr class="' + esc(t.status) + '"><td class="n">' + (k + 1) + '</td><td>' + esc(t.title) + (t.required ? '' : ' <i>(opt.)</i>') +
       '</td><td class="st">' + tr(STATUS_TXT[t.status]) + '</td><td class="dt">' + esc(t.detail || '') + '</td></tr>').join('');
     const passed = tests.filter(t => t.status === 'pass').length;
-    $('printReport').innerHTML =
+    return '<article class="rp">' +
       '<header class="rp-head"><div class="rp-brand"><img src="icon.svg" alt=""><div><b>ZerPad</b><span>' + tr('Rapport de contrôle de manette') + '</span></div></div>' +
-      '<div class="rp-meta">' + tr('Rapport n°') + ' <b>' + rid + '</b><br>' + new Date(r.date).toLocaleString(I18N.locale) + (r.unit ? '<br>' + esc(r.unit) : '') + '</div></header>' +
-      '<section class="rp-top"><img class="rp-pad" id="rpPad" src="' + padImage(f.colorCode) + '" alt="">' +
+      '<div class="rp-meta">' + tr('Rapport n°') + ' <b>' + esc(rid) + '</b><br>' + new Date(r.date).toLocaleString(I18N.locale) + (r.unit ? '<br>' + esc(r.unit) : '') + '</div></header>' +
+      '<section class="rp-top"><img class="rp-pad" src="' + padImage(f.colorCode) + '" alt="">' +
       '<div class="rp-verdict ' + v.key + '"><span>' + tr('Résultat') + '</span><strong>' + esc(v.label) + '</strong><p>' + esc(v.detail) + '</p>' +
       (tests.length ? '<p class="rp-count">' + passed + ' / ' + tests.length + ' ' + tr('tests réussis') + '</p>' : '') + '</div></section>' +
       '<section class="rp-cols"><div><h2>' + tr('Identité') + '</h2><table>' + ident + '</table></div>' +
@@ -1611,10 +1698,18 @@
       '<section class="rp-scope"><h2>' + tr('Portée du contrôle') + '</h2><p>' + tr(REPORT_SCOPE) + '</p></section>' +
       '<p class="rp-foot">' + tr('Mesures automatiques ZerPad v') + (r.toolVersion || VERSION) + '. ' +
       (opts.stored ? tr('Rapport régénéré le ') + new Date().toLocaleDateString(I18N.locale) + tr(' à partir des données enregistrées. ') : '') +
-      tr('Seuils et sources : github.com/anzher44/zerpad') + '</p>';
-    const img = $('rpPad');
-    const go = () => window.print();
-    if (img.complete) go(); else { img.onload = go; img.onerror = go; }
+      tr('Seuils et sources : github.com/anzher44/zerpad') + '</p></article>';
+  }
+  async function printReports(items) {
+    $('printReport').innerHTML = items.map(([r, opts]) => reportHtml(r, opts)).join('');
+    await Promise.all([...$('printReport').querySelectorAll('img')].map(i => i.complete ? null : new Promise(res => { i.onload = i.onerror = res; })));
+    // browsers propose the page title as the PDF file name
+    const [r] = items[0], old = document.title;
+    const name = items.length > 1 ? items.length + '-' + new Date().toISOString().slice(0, 10)
+      : [r.unit, (r.factory && r.factory.serial) || (r.device && r.device.mac), String(r.date).slice(0, 10)].filter(Boolean).join('-');
+    document.title = 'ZerPad-' + name.replace(/[^\p{L}\p{N}]+/gu, '-');
+    window.addEventListener('afterprint', () => { document.title = old; }, { once: true });
+    window.print();
   }
 
   renderTests();

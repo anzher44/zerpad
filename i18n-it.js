@@ -1,5 +1,13 @@
 // Italian translations. Keys are the French strings used in the code and the page.
 (window.I18N_DICT = window.I18N_DICT || {}).it = {
+  "Reprendre ce contrôle": "Continua questo controllo",
+  "Supprimer": "Elimina",
+  "Aucune manette ne correspond à la recherche.": "Nessun controller corrisponde alla ricerca.",
+  "Rapports PDF de la liste ({n})": "Rapporti PDF dell'elenco ({n})",
+  "Supprimer cette manette de l'historique ?": "Eliminare questo controller dalla cronologia?",
+  "stockage du navigateur indisponible": "memoria del browser non disponibile",
+  "{n} rapport(s) complété(s) avec les mesures.": "{n} rapporto/i completato/i con le misure.",
+  "Chercher : nom, n° de série, verdict…": "Cerca: nome, n. di serie, esito…",
   "un fichier CSV ne peut pas être ouvert, choisissez le fichier .json": "un file CSV non può essere aperto, scegli il file .json",
   "{n} déjà présente(s).": "{n} già presenti.",
   "Cliquez « Rapport PDF » sur la ligne voulue pour obtenir son rapport.": "Fai clic su «Rapporto PDF» nella riga desiderata per ottenere il rapporto.",

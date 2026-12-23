@@ -43,7 +43,7 @@ button.ok { color: var(--ok); border-color: #3ddc8466; }
 button.bad { color: var(--bad); border-color: #ff5d6c66; }
 button.small { font-size: 12px; line-height: 18px; padding: 3px 10px; }
 button.big { font-size: 15px; line-height: 24px; padding: 12px 28px; border-radius: 10px; }
-input[type=text], select { font: inherit; font-size: 13px; line-height: 20px; padding: 7px 12px; border-radius: 8px; color: var(--text);
+input[type=text], input[type=search], select { font: inherit; font-size: 13px; line-height: 20px; padding: 7px 12px; border-radius: 8px; color: var(--text);
   background: var(--panel2); border: 1px solid var(--btn-border); }
 input[type=text]::placeholder { color: #66728c; }
 input[type=text]:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #2f6bff33; }
@@ -264,6 +264,8 @@ pre.log { max-height: 260px; overflow-y: auto; white-space: pre-wrap; }
 .print-only { display: none; }
 @page { size: A4; margin: 11mm 12mm; }
 @media print {
+  /* the dark theme would also paint the page margins black */
+  :root { color-scheme: light; background: #fff; }
   body { background: #fff; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 9.5px; line-height: 1.35; }
   .top, .banner, .tabs, main, .foot { display: none !important; }
   .print-only { display: block; }
@@ -380,7 +382,13 @@ table.hist td:last-child { text-align: right; white-space: nowrap; }
 table.hist .muted { color: var(--muted); font-size: 12px; }
 @media (max-width: 640px) {
   table.hist, table.hist tbody { display: block; }
-  table.hist tr { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line2); }
-  table.hist td { display: block; padding: 1px 0; border: 0; grid-column: 1; overflow-wrap: anywhere; }
-  table.hist td:last-child { grid-column: 2; grid-row: 1 / span 5; align-self: center; }
+  table.hist tr { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 14px 0; border-bottom: 1px solid var(--line2); }
+  table.hist tr > td { display: block; padding: 0; border: 0 !important; }
+  table.hist td:nth-child(2) br { display: none; }
+  table.hist td:nth-child(2) .muted { margin-left: 6px; }
+  table.hist td:nth-child(4), table.hist td:last-child { flex: 1 1 100%; text-align: left; }
 }
+
+.hist-search { width: 100%; max-width: 380px; margin-bottom: 10px; }
+.hist-name { width: 100%; min-width: 120px; }
+@media print { .rp + .rp { break-before: page; } }
